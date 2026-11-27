@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { containsMatcher, Frame, num, Row, sortRows } from "../lib/data";
 import { fixed, thousands } from "../lib/format";
 import { toCsv } from "../lib/csv";
-import { Alert, DownloadButton, Empty, Field, Gene, Metrics, PageHead, Section } from "../components/ui";
+import { Alert, DownloadButton, Empty, Field, Metrics, PageHead, Section } from "../components/ui";
 import { Figure, HBars } from "../components/charts";
 import { DataTable } from "../components/Table";
 import { InBar, P } from "../components/cells";
@@ -10,8 +10,8 @@ import { InBar, P } from "../components/cells";
 export default function RocValidation({ roc: rocIn, stats, ranking }: { roc: Frame | null; stats: Frame | null; ranking: Frame | null }) {
   const [search, setSearch] = useState("");
   const head = (
-    <PageHead n="05" kicker="ROC / Independent Validation" title="How cleanly each gene separates tumour from normal."
-      dek="ROC/AUC and independent-cohort statistics from the V1 pipeline. V2 does not recalculate them." />
+    <PageHead title="ROC and independent validation"
+      dek="How well each candidate separates tumour from normal tissue, and how it held up in an independent cohort. Values come from the V1 pipeline." />
   );
 
   const roc = useMemo<Frame | null>(() => {
@@ -55,13 +55,13 @@ export default function RocValidation({ roc: rocIn, stats, ranking }: { roc: Fra
     <>
       {head}
       <Metrics items={[
-        { label: "Validated Genes", value: thousands(roc.rows.length) },
+        { label: "Validated genes", value: thousands(roc.rows.length) },
         { label: "Mean ROC-AUC", value: fixed(mean_auc, 3) },
         { label: "Best ROC-AUC", value: fixed(best_auc, 3) },
-        { label: "Best Biomarker", value: best_gene, kind: "gene" },
+        { label: "Best biomarker", value: best_gene, kind: "gene" },
       ]} />
 
-      <Section n="5.1" title="Explore Validation Results">
+      <Section title="Explore validation results">
         <div className="controls">
           <Field label="Search biomarker">
             <input className="input search" placeholder="e.g. EGFR, TP53, KRAS" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -70,9 +70,9 @@ export default function RocValidation({ roc: rocIn, stats, ranking }: { roc: Fra
         </div>
 
         {hasAuc && (
-          <Figure tag="Fig. 5a" title="Diagnostic Performance of Validated Biomarkers"
-            sub="ROC-AUC with 95% confidence interval. Hover for sensitivity and specificity."
-            source="Source · results/validation/LUAD_Top40_ROC_AUC_results.csv">
+          <Figure title="Diagnostic performance of validated biomarkers"
+            sub="ROC-AUC for each gene, with its 95% confidence interval. Hover over a gene for sensitivity and specificity."
+            source="Source: results/validation/LUAD_Top40_ROC_AUC_results.csv">
             {aucSorted.length ? (
               <HBars mode="dot" xTitle="ROC-AUC" domain={[Math.floor(lo * 100) / 100, 1]}
                 items={aucSorted.map((r) => ({
@@ -88,9 +88,9 @@ export default function RocValidation({ roc: rocIn, stats, ranking }: { roc: Fra
       </Section>
 
       {roc.columns.includes("gene_name") && filtered.length > 0 && (
-        <Section n="5.2" title="Biomarker Validation Detail"
+        <Section title="Biomarker validation detail"
           right={
-            <Field label="Select a biomarker">
+            <Field label="Biomarker">
               <select className="select gene" value={selectedGene} onChange={(e) => setSelectedGene(e.target.value)}>
                 {options.map((g) => <option key={g}>{g}</option>)}
               </select>
@@ -98,8 +98,7 @@ export default function RocValidation({ roc: rocIn, stats, ranking }: { roc: Fra
           }>
           {selected && (
             <>
-              <p className="kicker" style={{ margin: 0 }}><Gene>{selectedGene}</Gene></p>
-              <Metrics items={[
+                            <Metrics items={[
                 ...(roc.columns.includes("AUC") ? [{ label: "ROC-AUC", value: fixed(selected.AUC as number, 3) }] : []),
                 ...(roc.columns.includes("sensitivity") ? [{ label: "Sensitivity", value: `${((selected.sensitivity as number) * 100).toFixed(1)}%` }] : []),
                 ...(roc.columns.includes("specificity") ? [{ label: "Specificity", value: `${((selected.specificity as number) * 100).toFixed(1)}%` }] : []),
@@ -110,23 +109,23 @@ export default function RocValidation({ roc: rocIn, stats, ranking }: { roc: Fra
         </Section>
       )}
 
-      <Section n="5.3" title="Independent Cohort Validation" sub="Independent validation statistics from the V1 pipeline.">
+      <Section title="Independent cohort validation" sub="Independent validation statistics from the V1 pipeline.">
         {stats && stats.rows.length ? (
           <DataTable frame={stats} maxHeight={460}
             render={{ AUC: (v) => <InBar v={v} lo={0.5} hi={1} />, p_value: (v) => <P v={v} />, FDR: (v) => <P v={v} /> }}
-            caption="results/validation/LUAD_Top40_validation_statistics.csv" />
+            caption="Source: results/validation/LUAD_Top40_validation_statistics.csv" />
         ) : <Empty>Independent validation statistics are not available.</Empty>}
       </Section>
 
       {ranking && ranking.rows.length > 0 && (
-        <Section n="5.4" title="Validation Ranking">
+        <Section title="Validation ranking">
           <DataTable frame={ranking} maxHeight={460}
             render={{ pvalue: (v) => <P v={v} />, padj: (v) => <P v={v} /> }}
-            caption="results/validation/LUAD_Top40_final_validation_ranking.csv" />
+            caption="Source: results/validation/LUAD_Top40_final_validation_ranking.csv" />
         </Section>
       )}
 
-      <Section n="5.5" title="Download Validation Results">
+      <Section title="Download validation results">
         <DownloadButton label="Download ROC/AUC Results" fileName="LUAD_ROC_AUC_validation_results.csv" text={() => toCsv(roc, filtered)} />
       </Section>
     </>

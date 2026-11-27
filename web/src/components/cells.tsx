@@ -27,6 +27,14 @@ export function Diverge({ v, max }: { v: Value; max: number }) {
   );
 }
 
-export const P = ({ v }: { v: Value }) => (v === null || typeof v !== "number" ? <>—</> : <span className="num">{sci(v)}</span>);
+/** p-values as 3.21 × 10⁻²⁹³ with a real, readable superscript. */
+export function SciNum({ v, digits = 2 }: { v: number; digits?: number }) {
+  const a = Math.abs(v);
+  if (!Number.isFinite(v) || v === 0 || (a >= 1e-3 && a < 1e5)) return <span className="num">{sci(v, digits)}</span>;
+  const [m, e] = v.toExponential(digits).split("e");
+  return <span className="num">{m} × 10<sup style={{ fontSize: "0.78em", marginLeft: 1 }}>{String(Number(e)).replace("-", "−")}</sup></span>;
+}
+
+export const P = ({ v }: { v: Value }) => (v === null || typeof v !== "number" ? <>—</> : <SciNum v={v} />);
 
 export const Rank = ({ v }: { v: Value }) => (v === null ? <>—</> : <span className="num">#{String(v)}</span>);

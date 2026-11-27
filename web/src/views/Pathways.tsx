@@ -33,15 +33,15 @@ export default function Pathways({ data }: { data: Data }) {
 
   return (
     <>
-      <PageHead n="08" kicker="Pathway Analysis" title="The biology the candidates point to."
-        dek="GO and KEGG enrichment from the existing V1 analysis, presented without recalculation." />
+      <PageHead title="Pathway analysis"
+        dek="Biological processes and pathways enriched among the candidate genes, from the existing V1 GO and KEGG analysis." />
       <Metrics items={[
         { label: "GO Biological Process", value: len(go_bp) },
         { label: "GO Cellular Component", value: len(go_cc) },
         { label: "GO Molecular Function", value: len(go_mf) },
         { label: "KEGG Pathways", value: len(kegg) },
       ]} />
-      <Section n="8.1" title="Enrichment Results">
+      <Section title="Enrichment results">
         <Tabs<T> value={tab} onChange={setTab} tabs={[
           { id: "bp", label: "GO Biological Process", count: len(go_bp) },
           { id: "cc", label: "GO Cellular Component", count: len(go_cc) },
@@ -52,7 +52,7 @@ export default function Pathways({ data }: { data: Data }) {
         {tab === "cc" && <PathwayTable df={go_cc} title="GO Cellular Component" />}
         {tab === "mf" && <PathwayTable df={go_mf} title="GO Molecular Function" />}
         {tab === "kegg" && <PathwayTable df={kegg} title="KEGG Pathways" />}
-        <p className="source">Data provenance: canonical V1 pathway-enrichment outputs · V2 presentation layer</p>
+        <p className="source">Source: canonical V1 pathway-enrichment outputs.</p>
       </Section>
     </>
   );

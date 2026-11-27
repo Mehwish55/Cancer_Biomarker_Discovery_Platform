@@ -1,21 +1,20 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { Data, colStats, has, isEmpty, num, select } from "../lib/data";
 import { fixed, thousands } from "../lib/format";
 import { Alert, Metrics, PageHead, Section } from "../components/ui";
 import { DataTable } from "../components/Table";
 import { FieldMap, FieldGene } from "../components/FieldMap";
-import { Figure } from "../components/charts";
 import { Diverge, InBar, P } from "../components/cells";
 import { go, RouteId } from "../App";
 
-const PIPELINE: { k: string; v: string; d?: string; to?: RouteId }[] = [
-  { k: "01", v: "Differential Expression", to: "expression" },
-  { k: "02", v: "Candidate Selection", to: "ranking" },
-  { k: "03", v: "Independent Validation", to: "roc" },
-  { k: "04", v: "ROC/AUC", to: "roc" },
-  { k: "05", v: "Machine Learning", to: "ml" },
-  { k: "06", v: "Stability", to: "stability" },
-  { k: "07", v: "Integrated Ranking", to: "ranking" },
+const PIPELINE: { v: string; to: RouteId }[] = [
+  { v: "Differential expression", to: "expression" },
+  { v: "Candidate selection", to: "ranking" },
+  { v: "Independent validation", to: "roc" },
+  { v: "ROC/AUC", to: "roc" },
+  { v: "Machine learning", to: "ml" },
+  { v: "Stability", to: "stability" },
+  { v: "Integrated ranking", to: "ranking" },
 ];
 
 export default function Overview({ data }: { data: Data }) {
@@ -45,74 +44,67 @@ export default function Overview({ data }: { data: Data }) {
   const columns = ["gene_name", "validation_rank", "AUC", "stability_score", "ML_rank", "log2FoldChange", "padj"];
   const lfcMax = top15 ? Math.max(...top15.rows.map((r) => Math.abs(num(r.log2FoldChange)))) : 1;
 
+  const counts = [
+    `${thousands(n_degs)} genes`,
+    `${n_candidates} genes`,
+    `${data.validation_stats?.rows.length ?? 0} genes`,
+    `best ${fixed(best_auc, 3)}`,
+    `${data.model_comparison?.rows.length ?? 0} models`,
+    `${data.stability?.rows.length ?? 0} genes`,
+    `top ${n_top}`,
+  ];
+
   return (
     <>
       <PageHead
-        n="01" kicker="Overview · lung adenocarcinoma" wide
-        title={<>{thousands(n_degs)} genes in. {n_top} biomarkers out.</>}
-        dek="TCGA-LUAD tumour vs. normal RNA-seq, filtered through independent validation, ROC, machine learning and stability."
+        title="Biomarker discovery in lung adenocarcinoma"
+        dek="Candidate biomarkers from TCGA-LUAD RNA-seq, ranked by combining differential expression, independent validation, ROC analysis, machine learning and stability."
       />
 
       <Metrics items={[
         { label: "Significant DEGs", value: thousands(n_degs) },
         { label: "Candidates", value: n_candidates },
-        { label: "Top Biomarkers", value: n_top },
+        { label: "Top biomarkers", value: n_top },
         { label: "Best ROC-AUC", value: fixed(best_auc, 3) },
       ]} />
 
       {field.length > 0 && (
-        <div style={{ marginTop: 40 }}>
-          <Figure tag="Fig. 1" title="Every significant gene, one cell each"
-            sub="Most tumour-up genes top-left, most tumour-down bottom-right. The biomarkers sit at the extremes.">
-            <FieldMap genes={field} onPick={(g) => go("explorer", g)} />
-          </Figure>
-        </div>
+        <Section title="Where the biomarkers come from"
+          sub="Each square is one of the 5,337 significant genes, sorted from most raised in tumour (top left) to most lowered (bottom right). The 15 top biomarkers are all among the most strongly raised.">
+          <FieldMap genes={field} onPick={(g) => go("explorer", g)} />
+        </Section>
       )}
 
-      <Section n="1.1" title="Top Biomarker Candidates" sub="Click a row to open the gene's full evidence."
-        right={<button className="btn ghost sm" onClick={() => go("ranking")}>Full ranking →</button>}>
+      <Section title="Top biomarker candidates" sub="Select a gene to see all of its evidence."
+        right={<button className="btn ghost sm" onClick={() => go("ranking")}>Full ranking</button>}>
         {top15 && !isEmpty(top15) ? (
           <DataTable
             frame={select(top15, columns)}
-            maxHeight={640}
+            maxHeight={760}
             onRowClick={(r) => go("explorer", String(r.gene_name))}
-            labels={{ validation_rank: "Val. rank", stability_score: "Stability", ML_rank: "ML rank", AUC: "ROC-AUC" }}
+            labels={{ validation_rank: "Validation rank", stability_score: "Stability", ML_rank: "ML rank", AUC: "ROC-AUC", padj: "Adjusted p" }}
             render={{
               AUC: (v) => <InBar v={v} lo={0.9} hi={1} />,
-              stability_score: (v) => <InBar v={v} color="var(--ink-3)" />,
+              stability_score: (v) => <InBar v={v} color="#8aa0b8" />,
               log2FoldChange: (v) => <Diverge v={v} max={lfcMax} />,
               padj: (v) => <P v={v} />,
             }}
-            caption="results/final/LUAD_final_top15_biomarkers.csv"
+            caption="Source: results/final/LUAD_final_top15_biomarkers.csv"
           />
         ) : (
           <Alert>Top biomarker data could not be loaded.</Alert>
         )}
       </Section>
 
-      <Section n="1.2" title="Evidence Pipeline">
-        <ol className="pipeline">
-          {PIPELINE.map((p, i) => {
-            const d = [
-              `${thousands(n_degs)} genes`,
-              `${n_candidates} genes`,
-              `${data.validation_stats?.rows.length ?? 0} genes`,
-              `max ${fixed(best_auc, 3)}`,
-              `${data.model_comparison?.rows.length ?? 0} models`,
-              `${data.stability?.rows.length ?? 0} genes`,
-              `top ${n_top}`,
-            ][i];
-            return (
-              <li key={p.k}>
-                <a href={p.to ? `#/${p.to}` : undefined}>
-                  <div className="k">{p.k}</div>
-                  <div className="v">{p.v}</div>
-                  <div className="d">{d}</div>
-                </a>
-              </li>
-            );
-          })}
-        </ol>
+      <Section title="Evidence pipeline">
+        <div className="flow">
+          {PIPELINE.map((p, i) => (
+            <Fragment key={p.v}>
+              {i > 0 && <span className="arr">→</span>}
+              <span><a href={`#/${p.to}`}>{p.v}</a><span className="n">{counts[i]}</span></span>
+            </Fragment>
+          ))}
+        </div>
       </Section>
     </>
   );

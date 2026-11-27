@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Data, DownloadItem, loadAllData } from "./lib/data";
 import Overview from "./views/Overview";
 import BiomarkerExplorer from "./views/BiomarkerExplorer";
@@ -12,16 +12,16 @@ import IntegratedRanking from "./views/IntegratedRanking";
 import Downloads from "./views/Downloads";
 
 export const NAV = [
-  { id: "overview", n: "01", label: "Overview", group: "Summary" },
-  { id: "explorer", n: "02", label: "Biomarker Explorer", group: "Investigate" },
-  { id: "assistant", n: "03", label: "AI Biomarker Assistant" },
-  { id: "expression", n: "04", label: "Differential Expression", group: "Evidence" },
-  { id: "roc", n: "05", label: "ROC / Validation" },
-  { id: "ml", n: "06", label: "Machine Learning" },
-  { id: "stability", n: "07", label: "Stability" },
-  { id: "pathways", n: "08", label: "Pathway Analysis" },
-  { id: "ranking", n: "09", label: "Integrated Ranking", group: "Result" },
-  { id: "downloads", n: "10", label: "Downloads", group: "Data" },
+  { id: "overview", label: "Overview", short: "Overview" },
+  { id: "explorer", label: "Biomarker Explorer", short: "Explorer" },
+  { id: "assistant", label: "AI Biomarker Assistant", short: "AI Assistant" },
+  { id: "expression", label: "Differential Expression", short: "Expression" },
+  { id: "roc", label: "ROC / Validation", short: "ROC & Validation" },
+  { id: "ml", label: "Machine Learning", short: "Machine Learning" },
+  { id: "stability", label: "Stability", short: "Stability" },
+  { id: "pathways", label: "Pathway Analysis", short: "Pathways" },
+  { id: "ranking", label: "Integrated Ranking", short: "Ranking" },
+  { id: "downloads", label: "Downloads", short: "Downloads" },
 ] as const;
 
 export type RouteId = (typeof NAV)[number]["id"];
@@ -36,89 +36,60 @@ export const go = (id: RouteId, arg?: string) => {
   window.location.hash = `/${id}${arg ? "/" + encodeURIComponent(arg) : ""}`;
 };
 
-const Mark = () => (
-  <svg className="brand-mark" viewBox="0 0 22 22" aria-hidden="true">
-    <rect x="0.75" y="0.75" width="20.5" height="20.5" fill="none" stroke="#111418" strokeWidth="1.5" />
-    <path d="M6 16 L6 6 M6 16 L11 16" stroke="#111418" strokeWidth="1.5" fill="none" />
-    <circle cx="15.5" cy="7.5" r="2.6" fill="#c63d2f" />
-  </svg>
-);
-
 export default function App() {
   const [route, setRoute] = useState(parseHash);
   const [state, setState] = useState<{ data: Data; errors: Record<string, string>; downloads: DownloadItem[] } | null>(null);
 
   useEffect(() => {
     const on = () => {
-      setRoute(parseHash());
-      window.scrollTo({ top: 0 });
+      const next = parseHash();
+      setRoute((prev) => {
+        if (prev.id !== next.id) window.scrollTo({ top: 0 });
+        return next;
+      });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
 
-  useEffect(() => {
-    loadAllData().then(setState);
-  }, []);
+  useEffect(() => { loadAllData().then(setState); }, []);
 
   const current = NAV.find((n) => n.id === route.id)!;
-
   useEffect(() => {
-    document.title = route.id === "overview" ? "LUAD Biomarker AI" : `${current.label} — LUAD Biomarker AI`;
+    document.title = route.id === "overview" ? "LUAD Biomarker AI" : `${current.label} · LUAD Biomarker AI`;
   }, [route.id, current.label]);
 
   return (
-    <div className="shell">
-      <aside className="rail">
-        <a className="brand" href="#/overview">
-          <Mark />
-          <span className="brand-name">LUAD Biomarker AI<small>v2.0 · TCGA-LUAD</small></span>
-        </a>
-        <nav aria-label="Sections">
-          <ul className="index">
-            {NAV.map((n) => (
-              <Fragment key={n.id}>
-                {"group" in n && n.group && <li className="group" aria-hidden="true">{n.group}</li>}
-                <li>
-                  <a href={`#/${n.id}`} aria-current={n.id === route.id ? "page" : undefined}>
-                    <span>{n.n}</span><span>{n.label}</span>
-                  </a>
-                </li>
-              </Fragment>
-            ))}
-          </ul>
+    <>
+      <header className="masthead">
+        <div className="wrap mast-top">
+          <a className="logo" href="#/overview">LUAD Biomarker AI</a>
+          <span className="mast-meta">TCGA-LUAD · Lung adenocarcinoma · RNA-seq, validation and machine learning</span>
+        </div>
+        <nav className="wrap sections" aria-label="Sections">
+          {NAV.map((n) => (
+            <a key={n.id} href={`#/${n.id}`} aria-current={n.id === route.id ? "page" : undefined} title={n.label}>{n.short}</a>
+          ))}
         </nav>
-        <div className="rail-meta">
-          <dl>
-            <dt>Project</dt><dd>TCGA-LUAD</dd>
-            <dt>Disease</dt><dd>Lung adenocarcinoma</dd>
-            <dt>Analysis</dt><dd>RNA-seq · Validation · ML</dd>
-          </dl>
-          <p>LUAD Cancer Biomarker AI Platform · v2.0</p>
-        </div>
-      </aside>
+      </header>
 
-      <main className="main">
-        <div className="topbar">
-          <span>LUAD</span><span className="sep">/</span><b>{current.label}</b>
-          <span className="right">
-            <span>Homo sapiens</span>
-            <span className="live">{state ? `${Object.keys(state.data).length - Object.keys(state.errors).length} datasets loaded` : "loading"}</span>
-          </span>
-        </div>
-        <div className="page">
-          {!state ? (
-            <p className="kicker">Loading datasets…</p>
-          ) : (
-            <View id={route.id} arg={route.arg} data={state.data} downloads={state.downloads} errors={state.errors} />
-          )}
-        </div>
+      <main className="wrap page">
+        {!state ? <p className="muted">Loading data…</p> : (
+          <View id={route.id} arg={route.arg} data={state.data} downloads={state.downloads} />
+        )}
       </main>
-    </div>
+
+      <footer className="foot">
+        <div className="wrap">
+          <span>LUAD Cancer Biomarker AI Platform, version 2.0</span>
+          <span>Data: TCGA-LUAD primary tumour vs. normal tissue</span>
+        </div>
+      </footer>
+    </>
   );
 }
 
-function View({ id, arg, data, downloads }: { id: RouteId; arg?: string; data: Data; downloads: DownloadItem[]; errors: Record<string, string> }) {
+function View({ id, arg, data, downloads }: { id: RouteId; arg?: string; data: Data; downloads: DownloadItem[] }) {
   switch (id) {
     case "overview": return <Overview data={data} />;
     case "explorer": return <BiomarkerExplorer data={data} gene={arg} />;

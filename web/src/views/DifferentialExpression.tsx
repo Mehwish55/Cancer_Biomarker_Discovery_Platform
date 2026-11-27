@@ -12,8 +12,8 @@ export default function DifferentialExpression({ deg }: { deg: Frame | null }) {
   const [direction, setDirection] = useState("All");
 
   const head = (
-    <PageHead n="04" kicker="Differential Expression" title="What changes when lung tissue turns malignant."
-      dek="Tumour vs. normal RNA-seq, shown as the V1 pipeline produced it — nothing is recalculated." />
+    <PageHead title="Differential expression"
+      dek="Genes whose expression differs between lung adenocarcinoma and normal lung tissue, as produced by the V1 pipeline." />
   );
 
   // pd.to_numeric(errors="coerce") on the four numeric columns
@@ -84,7 +84,7 @@ export default function DifferentialExpression({ deg }: { deg: Frame | null }) {
         { label: "Genes with FDR", value: thousands(significant) },
       ]} />
 
-      <Section n="4.1" title="Explore Genes">
+      <Section title="Explore genes">
         <div className="controls">
           <Field label="Search gene">
             <input className="input search" placeholder="e.g. EGFR, TP53, KRAS" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -98,15 +98,15 @@ export default function DifferentialExpression({ deg }: { deg: Frame | null }) {
         </div>
 
         {volcano.length > 0 && (
-          <Figure tag="Fig. 4a" title="Differential Expression Landscape"
-            sub="Each dot is a gene. Further right: higher in tumour. Higher up: more significant."
-            source="Source · results/DEG_LUAD_primary_vs_normal_clean.csv · padj clipped at 1e-300">
+          <Figure title="Differential expression landscape"
+            sub="Each dot is a gene. Genes further right are higher in tumour; genes higher up are more significant."
+            source="Source: results/DEG_LUAD_primary_vs_normal_clean.csv. Adjusted p-values are clipped at 1e-300.">
             <Volcano pts={volcano} />
           </Figure>
         )}
       </Section>
 
-      <Section n="4.2" title="Most Significant Genes" sub="Top 50 by adjusted p-value."
+      <Section title="Most significant genes" sub="The 50 genes with the lowest adjusted p-value."
         right={<DownloadButton ghost sm label="Download Filtered DEG Results" fileName="LUAD_filtered_DEG_results.csv" text={() => toCsv(df, filtered)} />}>
         <DataTable frame={select(df, displayCols)} rows={tableRows}
           render={{ log2FoldChange: (v) => <Diverge v={v} max={lfcMax} />, padj: (v) => <P v={v} />, pvalue: (v) => <P v={v} /> }} />

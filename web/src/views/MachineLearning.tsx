@@ -18,8 +18,8 @@ export default function MachineLearning({ data }: { data: Data }) {
   const [topN, setTopN] = useState(Math.min(15, maxGenes));
 
   const head = (
-    <PageHead n="06" kicker="Machine Learning Evidence" title="Which genes the classifier leans on."
-      dek="Model-level performance and gene-level Random Forest importance, from the validated pipeline outputs." />
+    <PageHead title="Machine learning"
+      dek="How well the models separate tumour from normal tissue, and which genes the Random Forest relied on most." />
   );
 
   if (!model_comparison && !rf) return <>{head}<Alert>Machine learning results could not be loaded.</Alert></>;
@@ -36,12 +36,12 @@ export default function MachineLearning({ data }: { data: Data }) {
       <div className="grid-2">
         <div>
           <DataTable frame={display.length ? select(model_comparison, display) : model_comparison}
-            labels={{ AUC_mean: "AUC mean", AUC_std: "AUC sd" }}
+            labels={{ model: "Model", AUC_mean: "Mean AUC", AUC_std: "AUC SD" }}
             render={modelCol ? { [modelCol]: (v) => String(v).replace(/_/g, " ") } : undefined}
-            caption="results/validation/ml/model_comparison.csv" />
+            caption="Source: results/validation/ml/model_comparison.csv" />
         </div>
         {aucCol && modelCol && (
-          <Figure tag="Fig. 6a" title="Model ROC-AUC Comparison">
+          <Figure title="Model ROC-AUC comparison">
             <VBars yTitle="ROC-AUC" domain={[Math.max(0, minAuc - 0.05), 1]}
               items={model_comparison.rows.map((r) => ({ label: String(r[modelCol]).replace(/_/g, " "), value: num(r[aucCol]) }))} />
           </Figure>
@@ -65,8 +65,8 @@ export default function MachineLearning({ data }: { data: Data }) {
             <div className="controls">
               <Range label="Number of genes to display" min={5} max={maxGenes} step={5} value={topN} onChange={setTopN} />
             </div>
-            <Figure tag="Fig. 6b" title={`Top ${topN} ML Biomarkers`} sub={`Random Forest Feature Importance — Top ${topN} Genes`}
-              source="Source · results/validation/ml/RandomForest_feature_importance.csv">
+            <Figure title={`Top ${topN} genes by Random Forest importance`}
+              source="Source: results/validation/ml/RandomForest_feature_importance.csv">
               <HBars mode="lollipop" xTitle="Feature importance" domain={[0, maxImp]} valueFmt={(v) => v.toFixed(4)}
                 items={plot.map((r, i) => ({
                   label: String(r[geneCol]), value: num(r[impCol]), highlight: i === 0,
@@ -76,7 +76,7 @@ export default function MachineLearning({ data }: { data: Data }) {
           </>
         )}
         <div style={{ height: 36 }} />
-        <h3 className="h3">Gene-Level ML Evidence</h3>
+        <h3 className="h3">Gene-level ML evidence</h3>
         <DataTable frame={rf} maxHeight={380} render={{ importance: (v) => <InBar v={v} hi={maxImp} digits={4} /> }} />
       </>
     );
@@ -90,8 +90,8 @@ export default function MachineLearning({ data }: { data: Data }) {
       const comp = sortRows(ranking.rows, "integrated_rank", true);
       vsBlock = (
         <div className="grid-2" style={{ gridTemplateColumns: "1.6fr 1fr" }}>
-          <Figure tag="Fig. 6c" title="ML Rank vs Integrated Rank"
-            sub="Relationship between ML ranking and integrated ranking. Rank 1 is best; points on the dashed line agree.">
+          <Figure title="ML rank against integrated rank"
+            sub="Rank 1 is best. Genes on the dashed line are ranked the same by both.">
             <Scatter height={460} diagonal reverseX reverseY xTitle="Random Forest ML rank" yTitle="Integrated biomarker rank"
               pts={comp.map((r) => ({
                 x: num(r.ML_rank), y: num(r.integrated_rank), label: String(r.gene_name),
@@ -100,7 +100,7 @@ export default function MachineLearning({ data }: { data: Data }) {
               }))} />
           </Figure>
           <DataTable frame={select(ranking, req)} rows={comp} maxHeight={470}
-            labels={{ ML_rank: "ML rank", integrated_rank: "Integrated" }}
+            labels={{ ML_rank: "ML rank", integrated_rank: "Integrated rank" }}
             render={{ ML_rank: (v) => <Rank v={v} />, integrated_rank: (v) => <Rank v={v} /> }} />
         </div>
       );
@@ -122,16 +122,16 @@ export default function MachineLearning({ data }: { data: Data }) {
   return (
     <>
       {head}
-      <Section n="6.1" title="Model Performance" sub="Machine learning models evaluated during biomarker validation.">{modelBlock}</Section>
-      <Section n="6.2" title="Random Forest Feature Importance" sub="Higher importance = greater contribution to the model's predictions.">{rfBlock}</Section>
-      <Section n="6.3" title="ML Contribution to Integrated Ranking">{vsBlock}</Section>
-      <Section n="6.4" title="Top Biomarkers — ML Evidence">{topBlock}</Section>
-      <Section n="6.5" title="How to Interpret the ML Evidence">
+      <Section title="Model performance" sub="The models evaluated during biomarker validation.">{modelBlock}</Section>
+      <Section title="Random Forest feature importance" sub="The higher the importance, the more a gene contributed to the model's predictions.">{rfBlock}</Section>
+      <Section title="How ML feeds into the integrated ranking">{vsBlock}</Section>
+      <Section title="Machine learning evidence for the top biomarkers">{topBlock}</Section>
+      <Section title="Reading the machine learning evidence">
         <Notes items={[
           { t: "Model performance", d: "Higher ROC-AUC means a stronger ability to distinguish the evaluated classes." },
           { t: "Feature importance", d: "Genes with higher importance contributed more strongly to the Random Forest." },
-          { t: "ML ranking", d: "A lower ML rank is a stronger position in the ML-based prioritisation." },
-          { t: "Integrated ranking", d: "ML is one component — read it alongside expression, validation, ROC and stability." },
+          { t: "ML ranking", d: "A lower ML rank means a stronger position in the machine-learning prioritisation." },
+          { t: "Integrated ranking", d: "ML is one component. Read it alongside expression, validation, ROC and stability." },
         ]} />
         <p className="caveat">Machine learning evidence alone does not establish biological causality or clinical utility.</p>
       </Section>

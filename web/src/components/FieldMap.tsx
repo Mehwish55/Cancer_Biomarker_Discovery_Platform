@@ -14,7 +14,7 @@ export function FieldMap({ genes, onPick }: { genes: FieldGene[]; onPick?: (g: s
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
 
-  const cell = width > 900 ? 6 : width > 600 ? 5 : 4;
+  const cell = width > 900 ? 7 : width > 600 ? 5 : 4;
   const gap = 1;
   const pitch = cell + gap;
   const cols = Math.floor((width + gap) / pitch);
@@ -38,7 +38,7 @@ export function FieldMap({ genes, onPick }: { genes: FieldGene[]; onPick?: (g: s
       if (g.tier === 0) {
         const t = Math.min(1, Math.abs(g.lfc) / (maxAbs * 0.5));
         const a = 0.07 + t * 0.26;
-        ctx.fillStyle = g.lfc > 0 ? `rgba(198,61,47,${a})` : `rgba(43,92,138,${a})`;
+        ctx.fillStyle = g.lfc > 0 ? `rgba(192,57,43,${a})` : `rgba(46,109,164,${a})`;
         ctx.fillRect(x, y, cell, cell);
       }
     });
@@ -49,13 +49,13 @@ export function FieldMap({ genes, onPick }: { genes: FieldGene[]; onPick?: (g: s
       if (g.tier === 2) {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(x - 3, y - 3, cell + 6, cell + 6);
-        ctx.strokeStyle = "#c63d2f";
+        ctx.strokeStyle = "#c0392b";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(x - 2.25, y - 2.25, cell + 4.5, cell + 4.5);
-        ctx.fillStyle = "#c63d2f";
+        ctx.fillStyle = "#c0392b";
         ctx.fillRect(x, y, cell, cell);
       } else {
-        ctx.fillStyle = "#111418";
+        ctx.fillStyle = "#1f3a5a";
         ctx.fillRect(x, y, cell, cell);
       }
     });
@@ -91,16 +91,15 @@ export function FieldMap({ genes, onPick }: { genes: FieldGene[]; onPick?: (g: s
             <div className="t">{h.gene}</div>
             <div className="r"><span>log₂FC</span><span>{h.lfc.toFixed(3)}</span></div>
             <div className="r"><span>padj</span><span>{sci(h.padj)}</span></div>
-            <div className="r"><span>status</span><span>{h.tier === 2 ? `Top biomarker #${h.rank}` : h.tier === 1 ? "Candidate" : "DEG"}</span></div>
+            <div className="r"><span>Status</span><span>{h.tier === 2 ? `Top biomarker, rank ${h.rank}` : h.tier === 1 ? "Candidate" : "Significant gene"}</span></div>
           </div>
         )}
       </div>
-      <div className="legend-inline">
-        <span><i style={{ background: "rgba(198,61,47,.4)" }} />Up in tumour · {nUp.toLocaleString("en-US")}</span>
-        <span><i style={{ background: "rgba(43,92,138,.4)" }} />Down in tumour · {(genes.length - nUp).toLocaleString("en-US")}</span>
-        <span><i style={{ background: "#111418" }} />Validated candidate</span>
-        <span><i style={{ background: "#c63d2f", outline: "1.5px solid #c63d2f", outlineOffset: 1.5 }} />Top biomarker</span>
-        <span className="faint" style={{ marginLeft: "auto" }}>ordered by log₂ fold change, highest first</span>
+      <div className="legend">
+        <span><i style={{ background: "rgba(192,57,43,.45)" }} />Higher in tumour · {nUp.toLocaleString("en-US")}</span>
+        <span><i style={{ background: "rgba(46,109,164,.45)" }} />Lower in tumour · {(genes.length - nUp).toLocaleString("en-US")}</span>
+        <span><i style={{ background: "#1f3a5a" }} />Candidate (40)</span>
+        <span><i style={{ background: "#c0392b", outline: "1.5px solid #c0392b", outlineOffset: 1.5 }} />Top biomarker (15)</span>
       </div>
     </div>
   );

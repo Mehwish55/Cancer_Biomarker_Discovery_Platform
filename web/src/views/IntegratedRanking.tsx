@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Data, num, select, sortRows } from "../lib/data";
 import { fixed } from "../lib/format";
-import { Alert, Field, Gene, Metrics, Notes, PageHead, Range, Section } from "../components/ui";
+import { Alert, Field, Metrics, Notes, PageHead, Range, Section } from "../components/ui";
 import { Figure, HBars } from "../components/charts";
 import { DataTable } from "../components/Table";
 import { InBar } from "../components/cells";
@@ -25,8 +25,8 @@ export default function IntegratedRanking({ data }: { data: Data }) {
   useEffect(() => { if (!genes.includes(gene)) setGene(genes[0] ?? ""); }, [genes.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const head = (
-    <PageHead n="09" kicker="Integrated Biomarker Ranking" title="Six lines of evidence, one ranking."
-      dek="The final evidence-based ranking from the V1 pipeline. The integrated score is shown as produced — not recalculated." />
+    <PageHead title="Integrated ranking"
+      dek="The final ranking of the 40 candidates, combining six kinds of evidence. Scores are shown exactly as the V1 pipeline produced them." />
   );
 
   if (!ranking || ranking.rows.length === 0) return <>{head}<Alert>Integrated biomarker ranking data could not be loaded.</Alert></>;
@@ -42,19 +42,19 @@ export default function IntegratedRanking({ data }: { data: Data }) {
     <>
       {head}
       <Metrics items={[
-        { label: "Candidate Biomarkers", value: ranking.rows.length },
-        { label: "Highest Integrated Score", value: has("integrated_score") ? fixed(Math.max(...ranking.rows.map((r) => num(r.integrated_score))), 3) : "N/A" },
-        { label: "Best Rank", value: has("integrated_rank") ? Math.min(...ranking.rows.map((r) => num(r.integrated_rank))) : "N/A" },
+        { label: "Candidate biomarkers", value: ranking.rows.length },
+        { label: "Highest integrated score", value: has("integrated_score") ? fixed(Math.max(...ranking.rows.map((r) => num(r.integrated_score))), 3) : "N/A" },
+        { label: "Best rank", value: has("integrated_rank") ? Math.min(...ranking.rows.map((r) => num(r.integrated_rank))) : "N/A" },
         { label: "Best ROC-AUC", value: has("AUC") ? fixed(Math.max(...ranking.rows.map((r) => num(r.AUC))), 3) : "N/A" },
       ]} />
 
-      <Section n="9.1" title="Top Ranked Biomarkers">
+      <Section title="Top ranked biomarkers">
         <div className="controls">
           <Range label="Number of biomarkers to display" min={5} max={Math.min(40, display.length)} step={5} value={topN} onChange={setTopN} />
         </div>
         {has("integrated_score") && (
-          <Figure tag="Fig. 9a" title="Integrated Evidence Score" sub="Hover a bar for its six components. Click a row below to open the gene."
-            source="Source · results/final/LUAD_integrated_biomarker_ranking.csv">
+          <Figure title="Integrated evidence score" sub="Hover over a bar to see its six components. Select a row in the table to open that gene."
+            source="Source: results/final/LUAD_integrated_biomarker_ranking.csv">
             <HBars xTitle="Integrated score" domain={[0, 1]}
               items={sortRows(top, "integrated_score", false).map((r) => ({
                 label: String(r.gene_name), value: num(r.integrated_score), highlight: r.gene_name === gene,
@@ -66,14 +66,14 @@ export default function IntegratedRanking({ data }: { data: Data }) {
         <div style={{ height: 32 }} />
         <DataTable frame={select(ranking, cols)} rows={top} maxHeight={560}
           onRowClick={(r) => go("explorer", String(r.gene_name))}
-          labels={{ integrated_rank: "Rank", integrated_score: "Score", score_AUC: "AUC sc.", score_sensitivity: "Sens. sc.", score_specificity: "Spec. sc.", score_stability: "Stab. sc.", score_ML: "ML sc.", score_DE: "DE sc." }}
+          labels={{ integrated_rank: "Rank", integrated_score: "Score", score_AUC: "AUC", score_sensitivity: "Sensitivity", score_specificity: "Specificity", score_stability: "Stability", score_ML: "ML", score_DE: "DE", AUC: "ROC-AUC" }}
           render={{ integrated_score: (v) => <InBar v={v} color="var(--up)" />, ...scoreR }} />
       </Section>
 
       {has("gene_name") && (
-        <Section n="9.2" title="Explore Individual Biomarker"
+        <Section title="Explore an individual biomarker"
           right={
-            <Field label="Select biomarker">
+            <Field label="Biomarker">
               <select className="select gene" value={gene} onChange={(e) => setGene(e.target.value)}>
                 {genes.map((g) => <option key={g}>{g}</option>)}
               </select>
@@ -81,15 +81,14 @@ export default function IntegratedRanking({ data }: { data: Data }) {
           }>
           {selected && (
             <>
-              <p className="kicker" style={{ margin: 0 }}><Gene>{gene}</Gene></p>
-              <Metrics items={[
-                ...(has("integrated_rank") ? [{ label: "Integrated Rank", value: Math.trunc(num(selected.integrated_rank)) }] : []),
-                ...(has("integrated_score") ? [{ label: "Integrated Score", value: fixed(num(selected.integrated_score), 3) }] : []),
+                            <Metrics items={[
+                ...(has("integrated_rank") ? [{ label: "Integrated rank", value: Math.trunc(num(selected.integrated_rank)) }] : []),
+                ...(has("integrated_score") ? [{ label: "Integrated score", value: fixed(num(selected.integrated_score), 3) }] : []),
                 ...(has("AUC") ? [{ label: "ROC-AUC", value: fixed(num(selected.AUC), 3) }] : []),
               ]} />
               {avail.length > 0 && (
                 <div style={{ marginTop: 32 }}>
-                  <Figure tag="Fig. 9b" title={`Evidence Components — ${gene}`}>
+                  <Figure title={<>Evidence components for <span className="gene">{gene}</span></>}>
                     <div className="bars">
                       {avail.map((c) => (
                         <div key={c} style={{ display: "contents" }}>
@@ -107,7 +106,7 @@ export default function IntegratedRanking({ data }: { data: Data }) {
         </Section>
       )}
 
-      <Section n="9.3" title="How the Integrated Ranking Works" sub="It combines six existing evidence components. V2 provides a transparent interface — it does not modify or recalculate the official ranking.">
+      <Section title="How the integrated ranking works" sub="It combines six existing evidence components. This site only presents the official ranking; it does not change or recalculate it.">
         <Notes items={[
           { t: "ROC/AUC", d: "Diagnostic performance" },
           { t: "Sensitivity", d: "True-positive rate" },

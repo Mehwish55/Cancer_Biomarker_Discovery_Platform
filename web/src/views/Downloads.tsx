@@ -23,28 +23,29 @@ export default function Downloads({ data, downloads }: { data: Data; downloads: 
 
   return (
     <>
-      <PageHead n="10" kicker="Research Data & Downloads" title="Take the data with you."
-        dek="The canonical V2 research outputs, derived from the validated LUAD pipeline — for re-analysis, reproducibility and reporting." />
+      <PageHead title="Research data and downloads"
+        dek="The canonical V2 research outputs from the validated LUAD pipeline, for further analysis, reproducibility and reporting." />
 
-      <Section n="10.1" title="Research Summary"
+      <Section title="Research summary"
         right={<DownloadButton ghost sm label="Download Research Summary" fileName="LUAD_research_summary.csv" href="/downloads/LUAD_research_summary.csv" />}>
         <div style={{ maxWidth: 560 }}>
           <DataTable frame={summary} />
         </div>
       </Section>
 
-      <Section n="10.2" title="Canonical Analysis Datasets" sub="CSV, exactly as exported from the analysis.">
-        <div className="files">
-          {downloads.map((d) => (
-            <div className="file" key={d.file}>
-              <span className="ic">CSV</span>
-              <span className="nm">{d.label}<small>{d.file}</small></span>
-              <span className="meta">{d.rows.toLocaleString("en-US")} × {d.cols}</span>
-              <span className="meta">{humanBytes(d.bytes)}</span>
-              <DownloadButton ghost sm label="Download" fileName={d.file} href={`/downloads/${d.file}`} />
-            </div>
-          ))}
-        </div>
+      <Section title="Canonical analysis datasets" sub="Each file is a CSV, exactly as exported from the analysis.">
+        <table className="files">
+          <tbody>
+            {downloads.map((d) => (
+              <tr key={d.file}>
+                <td>{d.label}<span className="fn">{d.file}</span></td>
+                <td className="meta">{d.rows.toLocaleString("en-US")} rows, {d.cols} columns</td>
+                <td className="meta">{humanBytes(d.bytes)}</td>
+                <td className="act"><DownloadButton ghost sm label={`Download ${d.label}`} fileName={d.file} href={`/downloads/${d.file}`} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </Section>
     </>
   );
