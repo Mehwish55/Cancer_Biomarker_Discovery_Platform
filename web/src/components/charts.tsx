@@ -1,0 +1,368 @@
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { scaleLinear } from "d3-scale";
+import { useWidth } from "./ui";
+
+export type HoverRows = [string, string][];
+
+interface TipState { x: number; y: number; title: string; rows: HoverRows }
+
+function Tip({ tip, width }: { tip: TipState | null; width: number }) {
+  if (!tip) return null;
+  const flip = tip.x > width - 220;
+  return (
+    <div className="tip" style={{ left: tip.x, top: tip.y, transform: flip ? "translate(calc(-100% - 12px), -50%)" : undefined }}>
+      <div className="t">{tip.title}</div>
+      {tip.rows.map(([k, v]) => (
+        <div className="r" key={k}><span>{k}</span><span>{v}</span></div>
+      ))}
+    </div>
+  );
+}
+
+function Ticks({
+  scale, y, x, orient, count = 5, size, fmt,
+}: {
+  scale: ReturnType<typeof scaleLinear<number, number>>;
+  y?: number; x?: number; orient: "top" | "bottom" | "left"; count?: number; size: number;
+  fmt?: (v: number) => string;
+}) {
+  const ticks = scale.ticks(count);
+  const f = fmt ?? scale.tickFormat(count);
+  return (
+    <g className="axis">
+      {ticks.map((t) => {
+        const p = scale(t);
+        if (orient === "left") {
+          return (
+            <g key={t} transform={`translate(0,${p})`} className="grid">
+              <line x1={x} x2={(x ?? 0) + size} />
+              <text x={(x ?? 0) - 8} dy="0.32em" textAnchor="end">{f(t)}</text>
+            </g>
+          );
+        }
+        return (
+          <g key={t} transform={`translate(${p},0)`} className="grid">
+            <line y1={y} y2={(y ?? 0) + (orient === "top" ? size : -size)} />
+            <text y={orient === "top" ? (y ?? 0) - 7 : (y ?? 0) + 15} textAnchor="middle">{f(t)}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/* ------------------------------------------------------------ horizontal bars / dots */
+
+export interface BarItem {
+  label: string;
+  value: number;
+  lo?: number;
+  hi?: number;
+  hover?: HoverRows;
+  highlight?: boolean;
+}
+
+export function HBars({
+  items, domain, xTitle, mode = "bar", valueFmt = (v) => v.toFixed(3), labelIsGene = true, rowH = 22,
+}: {
+  items: BarItem[];           // in display order, top → bottom
+  domain: [number, number];
+  xTitle: string;
+  mode?: "bar" | "dot" | "lollipop";
+  valueFmt?: (v: number) => string;
+  labelIsGene?: boolean;
+  rowH?: number;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [tip, setTip] = useState<TipState | null>(null);
+  const m = { t: 40, r: 64, b: 10, l: 104 };
+  const h = m.t + items.length * rowH + m.b;
+  const x = scaleLinear().domain(domain).range([m.l, width - m.r]).nice();
+  const [d0, d1] = x.domain();
+  const chance = mode === "dot" && d0 < 0.5 && d1 > 0.5;
+
+  return (
+    <div className="chart" ref={ref} onMouseLeave={() => setTip(null)}>
+      <svg width={width} height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={xTitle}>
+        <Ticks scale={x} y={m.t - 6} orient="top" size={h - m.t - m.b + 6} count={Math.max(3, Math.floor(width / 140))} />
+        <text className="axis-title" x={m.l} y={11} textAnchor="start">{xTitle} →</text>
+        {chance && <>
+          <line x1={x(0.5)} x2={x(0.5)} y1={m.t - 4} y2={h - m.b} stroke="var(--ink-3)" strokeDasharray="3 3" />
+          <text className="axis-title" x={x(0.5) + 6} y={h - m.b - 4} style={{ fill: "var(--ink-3)" }}>chance = 0.5</text>
+        </>}
+        {items.map((d, i) => {
+          const cy = m.t + i * rowH + rowH / 2;
+          const color = d.highlight ? "var(--up)" : "var(--ink)";
+          const x0 = x(Math.max(domain[0], x.domain()[0]));
+          return (
+            <g key={d.label + i}
+              onMouseMove={(e) => {
+                const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+                setTip({ x: e.clientX - r.left, y: e.clientY - r.top, title: d.label, rows: d.hover ?? [["value", valueFmt(d.value)]] });
+              }}>
+              <rect x={0} y={cy - rowH / 2} width={width} height={rowH} fill="transparent" />
+              <text x={m.l - 12} y={cy} dy="0.33em" textAnchor="end"
+                style={{ fontFamily: labelIsGene ? "var(--serif)" : "var(--sans)", fontStyle: labelIsGene ? "italic" : "normal", fontSize: labelIsGene ? 13.5 : 12.5, fill: "var(--ink)", fontWeight: 500 }}>
+                {d.label}
+              </text>
+              {mode === "bar" && <rect x={x0} y={cy - 4} width={Math.max(1, x(d.value) - x0)} height={8} fill={color} />}
+              {mode === "lollipop" && <>
+                <line x1={x0} x2={x(d.value)} y1={cy} y2={cy} stroke={color} strokeWidth={1} />
+                <circle cx={x(d.value)} cy={cy} r={3.5} fill={color} />
+              </>}
+              {mode === "dot" && <>
+                {d.lo !== undefined && d.hi !== undefined && (
+                  <line x1={x(d.lo)} x2={x(Math.min(d.hi, x.domain()[1]))} y1={cy} y2={cy} stroke={d.highlight ? "var(--up)" : "var(--ink-3)"} strokeWidth={1.25} />
+                )}
+                {d.lo !== undefined && <line x1={x(d.lo)} x2={x(d.lo)} y1={cy - 3} y2={cy + 3} stroke="var(--ink-3)" />}
+                {d.hi !== undefined && <line x1={x(d.hi)} x2={x(d.hi)} y1={cy - 3} y2={cy + 3} stroke="var(--ink-3)" />}
+                <rect x={x(d.value) - 3.5} y={cy - 3.5} width={7} height={7} fill={d.highlight ? "var(--up)" : "var(--paper)"} stroke={color} strokeWidth={1.5} />
+              </>}
+              <text x={width - m.r + 10} y={cy} dy="0.33em" className="num"
+                style={{ fontFamily: "var(--mono)", fontSize: 11, fill: d.highlight ? "var(--up)" : "var(--ink-2)" }}>
+                {valueFmt(d.value)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <Tip tip={tip} width={width} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ labelled scatter */
+
+export interface Pt { x: number; y: number; label: string; hover?: HoverRows; highlight?: boolean }
+
+/** Greedy collision-free label placement; returns index → [x, y]. */
+function placeLabels(pts: { px: number; py: number; label: string; prio: number }[], w: number) {
+  const boxes: [number, number, number, number][] = [];
+  const out = new Map<number, [number, number]>();
+  const order = pts.map((p, i) => ({ ...p, i })).sort((a, b) => a.prio - b.prio);
+  for (const p of order) {
+    const tw = p.label.length * 6.6 + 4;
+    const cands: [number, number][] = [[p.px + 7, p.py - 6], [p.px - tw - 7, p.py - 6], [p.px + 7, p.py + 14], [p.px - tw - 7, p.py + 14]];
+    for (const [bx, by] of cands) {
+      const b: [number, number, number, number] = [bx, by - 10, bx + tw, by + 2];
+      if (b[0] < 0 || b[2] > w || b[1] < 0) continue;
+      if (boxes.some((o) => !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]))) continue;
+      // keep labels off other points' centres
+      if (pts.some((q, j) => j !== p.i && q.px > b[0] && q.px < b[2] && q.py > b[1] && q.py < b[3])) continue;
+      boxes.push(b);
+      out.set(p.i, [bx, by]);
+      break;
+    }
+  }
+  return out;
+}
+
+export function Scatter({
+  pts, xTitle, yTitle, reverseY, reverseX, height = 460, yDomain, xDomain, diagonal,
+}: {
+  pts: Pt[]; xTitle: string; yTitle: string; reverseY?: boolean; reverseX?: boolean; height?: number;
+  yDomain?: [number, number]; xDomain?: [number, number]; diagonal?: boolean;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [tip, setTip] = useState<TipState | null>(null);
+  const [hi, setHi] = useState<number | null>(null);
+  const m = { t: 20, r: 24, b: 44, l: 52 };
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const xd = xDomain ?? [Math.min(...xs), Math.max(...xs)];
+  const yd = yDomain ?? [Math.min(...ys), Math.max(...ys)];
+  const x = scaleLinear().domain(reverseX ? [xd[1], xd[0]] : xd).range([m.l, width - m.r]).nice();
+  const y = scaleLinear().domain(reverseY ? [yd[1], yd[0]] : yd).range([height - m.b, m.t]).nice();
+
+  const placed = useMemo(() => {
+    const arr = pts.map((p, i) => ({ px: x(p.x), py: y(p.y), label: p.label, prio: p.highlight ? -1 : i }));
+    return placeLabels(arr, width - m.r);
+  }, [pts, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="chart" ref={ref} onMouseLeave={() => { setTip(null); setHi(null); }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${yTitle} vs ${xTitle}`}>
+        <Ticks scale={y} x={m.l} orient="left" size={width - m.l - m.r} />
+        <Ticks scale={x} y={height - m.b} orient="bottom" size={0} count={Math.max(4, Math.floor(width / 110))} />
+        <line x1={m.l} x2={width - m.r} y1={height - m.b} y2={height - m.b} stroke="var(--ink)" />
+        {diagonal && <line x1={x(Math.max(xd[0], yd[0]))} y1={y(Math.max(xd[0], yd[0]))} x2={x(Math.min(xd[1], yd[1]))} y2={y(Math.min(xd[1], yd[1]))} stroke="var(--ink-4)" strokeDasharray="3 4" />}
+        <text className="axis-title" x={width - m.r} y={height - 6} textAnchor="end">{xTitle} →</text>
+        <text className="axis-title" x={m.l} y={m.t - 8} textAnchor="start">↑ {yTitle}</text>
+        {pts.map((p, i) => (
+          <circle key={i} cx={x(p.x)} cy={y(p.y)} r={hi === i ? 6 : 4}
+            fill={p.highlight ? "var(--up)" : hi === i ? "var(--ink)" : "var(--paper)"}
+            stroke={p.highlight ? "var(--up)" : "var(--ink)"} strokeWidth={1.3}
+            onMouseMove={(e) => {
+              const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+              setHi(i);
+              setTip({ x: e.clientX - r.left, y: e.clientY - r.top, title: p.label, rows: p.hover ?? [] });
+            }} style={{ cursor: "default" }} />
+        ))}
+        {[...placed.entries()].map(([i, [lx, ly]]) => (
+          <text key={i} x={lx} y={ly} style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 12, fill: pts[i].highlight ? "var(--up)" : "var(--ink-2)", pointerEvents: "none" }}>
+            {pts[i].label}
+          </text>
+        ))}
+      </svg>
+      <Tip tip={tip} width={width} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ volcano */
+
+export interface VPoint { x: number; y: number; up: boolean; label: string; hover: HoverRows }
+
+export function Volcano({ pts, height = 520 }: { pts: VPoint[]; height?: number }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [tip, setTip] = useState<TipState | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const m = { t: 24, r: 24, b: 44, l: 52 };
+
+  const { x, y } = useMemo(() => {
+    const xs = pts.map((p) => p.x).filter(Number.isFinite);
+    const ys = pts.map((p) => p.y).filter(Number.isFinite);
+    const xmax = Math.max(1, ...xs.map(Math.abs));
+    return {
+      x: scaleLinear().domain([-xmax, xmax]).range([m.l, width - m.r]).nice(),
+      y: scaleLinear().domain([0, Math.max(1, ...ys)]).range([height - m.b, m.t]).nice(),
+    };
+  }, [pts, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const coords = useMemo(() => pts.map((p) => [x(p.x), y(p.y)] as const), [pts, x, y]);
+
+  const labels = useMemo(() => {
+    const ranked = pts
+      .map((p, i) => ({ i, s: Math.abs(p.x) * p.y }))
+      .filter((o) => Number.isFinite(o.s))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 14);
+    const arr = ranked.map((o, k) => ({ px: coords[o.i][0], py: coords[o.i][1], label: pts[o.i].label, prio: k }));
+    const placed = placeLabels(arr, width - m.r);
+    return arr.flatMap((a, k) => {
+      const p = placed.get(k);
+      return p ? [{ ...a, lx: p[0], ly: p[1] }] : [];
+    });
+  }, [pts, coords, width]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = width * dpr;
+    c.height = height * dpr;
+    const ctx = c.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    for (let i = 0; i < pts.length; i++) {
+      const [px, py] = coords[i];
+      if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+      ctx.fillStyle = pts[i].up ? "rgba(198,61,47,0.42)" : "rgba(43,92,138,0.42)";
+      ctx.beginPath();
+      ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, [pts, coords, width, height]);
+
+  const nUp = pts.filter((p) => p.up).length;
+  const nDown = pts.length - nUp;
+
+  const onMove = (e: React.MouseEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = -1, bd = 64;
+    for (let i = 0; i < coords.length; i++) {
+      const dx = coords[i][0] - mx, dy = coords[i][1] - my;
+      const d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = i; }
+    }
+    if (best >= 0) {
+      setHover(best);
+      setTip({ x: coords[best][0], y: coords[best][1], title: pts[best].label, rows: pts[best].hover });
+    } else { setHover(null); setTip(null); }
+  };
+
+  return (
+    <div className="chart" ref={ref} onMouseMove={onMove} onMouseLeave={() => { setTip(null); setHover(null); }} style={{ height }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0 }} role="img" aria-label="Volcano plot">
+        <Ticks scale={y} x={m.l} orient="left" size={width - m.l - m.r} />
+        <Ticks scale={x} y={height - m.b} orient="bottom" size={0} count={Math.max(5, Math.floor(width / 90))} />
+        <line x1={x(0)} x2={x(0)} y1={m.t} y2={height - m.b} stroke="var(--ink-4)" strokeDasharray="2 3" />
+        <line x1={m.l} x2={width - m.r} y1={height - m.b} y2={height - m.b} stroke="var(--ink)" />
+        <text className="axis-title" x={width - m.r} y={height - 6} textAnchor="end">log₂ fold change (tumour / normal) →</text>
+        <text className="axis-title" x={m.l} y={m.t - 10}>↑ −log₁₀ adjusted p-value</text>
+        <text x={width - m.r} y={m.t - 10} textAnchor="end" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>
+          <tspan style={{ fill: "var(--down)" }}>● Downregulated {nDown.toLocaleString("en-US")}</tspan>
+          <tspan dx="16" style={{ fill: "var(--up)" }}>● Upregulated {nUp.toLocaleString("en-US")}</tspan>
+        </text>
+      </svg>
+      <canvas ref={canvas} style={{ position: "absolute", inset: 0, width, height }} />
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {labels.map((l) => (
+          <g key={l.label}>
+            <circle cx={l.px} cy={l.py} r={3} fill="none" stroke="var(--ink)" />
+            <text x={l.lx} y={l.ly} style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 12, fill: "var(--ink)", paintOrder: "stroke", stroke: "#fff", strokeWidth: 3 }}>{l.label}</text>
+          </g>
+        ))}
+        {hover !== null && <circle cx={coords[hover][0]} cy={coords[hover][1]} r={5} fill="none" stroke="var(--ink)" strokeWidth={1.5} />}
+      </svg>
+      <Tip tip={tip} width={width} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ vertical bars (few categories) */
+
+export function VBars({
+  items, domain, yTitle, valueFmt = (v) => v.toFixed(3), height = 300,
+}: { items: { label: string; value: number; hover?: HoverRows }[]; domain: [number, number]; yTitle: string; valueFmt?: (v: number) => string; height?: number }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [tip, setTip] = useState<TipState | null>(null);
+  const m = { t: 28, r: 16, b: 36, l: 56 };
+  const y = scaleLinear().domain(domain).range([height - m.b, m.t]);
+  const band = (width - m.l - m.r) / Math.max(1, items.length);
+  const bw = Math.min(88, band * 0.42);
+  return (
+    <div className="chart" ref={ref} onMouseLeave={() => setTip(null)}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={yTitle}>
+        <Ticks scale={y} x={m.l} orient="left" size={width - m.l - m.r} count={4} fmt={(v) => v.toFixed(3)} />
+        <line x1={m.l} x2={width - m.r} y1={height - m.b} y2={height - m.b} stroke="var(--ink)" />
+        <text className="axis-title" x={m.l} y={m.t - 12}>↑ {yTitle}</text>
+        {items.map((d, i) => {
+          const cx = m.l + band * i + band / 2;
+          return (
+            <g key={d.label} onMouseMove={(e) => {
+              const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+              setTip({ x: e.clientX - r.left, y: e.clientY - r.top, title: d.label, rows: d.hover ?? [[yTitle, valueFmt(d.value)]] });
+            }}>
+              <rect x={cx - bw / 2} y={y(d.value)} width={bw} height={Math.max(0, height - m.b - y(d.value))} fill={i === 0 ? "var(--ink)" : "var(--ink-3)"} />
+              <text x={cx} y={y(d.value) - 7} textAnchor="middle" style={{ fontFamily: "var(--mono)", fontSize: 11, fill: "var(--ink)" }}>{valueFmt(d.value)}</text>
+              <text x={cx} y={height - m.b + 18} textAnchor="middle" style={{ fontSize: 12.5, fill: "var(--ink-2)" }}>{d.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <Tip tip={tip} width={width} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ figure wrapper */
+
+export function Figure({
+  tag, title, sub, right, children, source,
+}: { tag?: string; title: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; source?: ReactNode }) {
+  return (
+    <figure className="fig">
+      <div className="fig-head">
+        <div>
+          <div className="fig-title">{tag && <span className="tag">{tag}</span>}{title}</div>
+          {sub && <div className="fig-sub">{sub}</div>}
+        </div>
+        {right}
+      </div>
+      {children}
+      {source && <figcaption>{source}</figcaption>}
+    </figure>
+  );
+}

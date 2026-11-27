@@ -1,0 +1,54 @@
+{
+ "deg": {
+  "rows": 5337,
+  "path": "results/DEG_LUAD_primary_vs_normal_clean.csv"
+ },
+ "top15": {
+  "rows": 15,
+  "path": "results/final/LUAD_final_top15_biomarkers.csv"
+ },
+ "integrated_ranking": {
+  "rows": 40,
+  "path": "results/final/LUAD_integrated_biomarker_ranking.csv"
+ },
+ "model_comparison": {
+  "rows": 2,
+  "path": "results/validation/ml/model_comparison.csv"
+ },
+ "rf_importance": {
+  "rows": 40,
+  "path": "results/validation/ml/RandomForest_feature_importance.csv"
+ },
+ "stability": {
+  "rows": 40,
+  "path": "results/validation/ml/biomarker_stability.csv"
+ },
+ "roc_results": {
+  "rows": 40,
+  "path": "results/validation/LUAD_Top40_ROC_AUC_results.csv"
+ },
+ "validation_ranking": {
+  "rows": 40,
+  "path": "results/validation/LUAD_Top40_final_validation_ranking.csv"
+ },
+ "validation_stats": {
+  "rows": 40,
+  "path": "results/validation/LUAD_Top40_validation_statistics.csv"
+ },
+ "go_bp": {
+  "rows": 56,
+  "path": "results/validation/enrichment/GO_Biological_Process.csv"
+ },
+ "go_cc": {
+  "rows": 4,
+  "path": "results/validation/enrichment/GO_Cellular_Component.csv"
+ },
+ "go_mf": {
+  "rows": 0,
+  "path": "results/validation/enrichment/GO_Molecular_Function.csv"
+ },
+ "kegg": {
+  "rows": 54,
+  "path": "results/validation/enrichment/KEGG_Pathways.csv"
+ }
+}
