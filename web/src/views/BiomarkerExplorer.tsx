@@ -3,7 +3,8 @@ import { Data, Value } from "../lib/data";
 import { cell, fmt } from "../lib/format";
 import { SciNum } from "../components/cells";
 import { getBiomarkerEvidence } from "../lib/evidence";
-import { Alert, Direction, Empty, GenePicker, KV, Metrics, PageHead, Section } from "../components/ui";
+import { Alert, Direction, Empty, GenePicker, KV, Metrics, PageHead, Ring, Section } from "../components/ui";
+import { Radar } from "../components/showcase";
 import { go } from "../App";
 
 const n = (v: Value | undefined) => (v === null || v === undefined ? null : Number(v));
@@ -88,11 +89,21 @@ export default function BiomarkerExplorer({ data, gene }: { data: Data; gene?: s
         <GenePicker genes={genes} value={selected} onChange={(g) => go("explorer", g)} label="Biomarker" />
       </div>
 
-      <div className="gene-head">
-        <h2 className="gene-name">{selected}</h2>
-        {top.validation_status && <span className="tag">{String(top.validation_status)}</span>}
-        {validation.direction && <Direction value={String(validation.direction)} />}
-        <a href={`#/assistant/${encodeURIComponent(selected)}`} style={{ fontSize: 16 }}>Ask the assistant about {selected}</a>
+      <div className="gene-band" key={selected}>
+        <div className="gene-head">
+          <h2 className="gene-name">{selected}</h2>
+          <div className="gene-tags">
+            {top.validation_status && <span className="tag ok">{String(top.validation_status)}</span>}
+            {validation.direction && <Direction value={String(validation.direction)} />}
+          </div>
+          <a className="btn glow sm" href={`#/assistant/${encodeURIComponent(selected)}`}>Ask the assistant about {selected}</a>
+        </div>
+        <div className="rings">
+          <Ring label="ROC-AUC" value={n(roc.AUC)} color="var(--indigo)" />
+          <Ring label="Integrated score" value={n(integrated.integrated_score)} color="var(--up)" />
+          <Ring label="Stability" value={n(stability.stability_score)} color="var(--teal)" />
+          <Ring label="Specificity" value={n(roc.specificity)} color="var(--amber)" />
+        </div>
       </div>
 
       <Metrics items={[
@@ -104,14 +115,17 @@ export default function BiomarkerExplorer({ data, gene }: { data: Data; gene?: s
 
       <Section title="Evidence profile" sub="Every score is on a scale from 0 to 1.">
         {profile.length ? (
-          <div className="bars">
-            {profile.map((p) => (
-              <div key={p.label} style={{ display: "contents" }}>
-                <div className="lbl">{p.label}</div>
-                <div className="bar"><i className={p.label === "Integrated ranking" ? "hl" : ""} style={{ width: `${Math.max(0, Math.min(1, p.score)) * 100}%` }} /></div>
-                <div className="val">{p.score.toFixed(3)}</div>
-              </div>
-            ))}
+          <div className="profile-grid" key={selected}>
+            <Radar items={profile} />
+            <div className="bars">
+              {profile.map((p, i) => (
+                <div key={p.label} style={{ display: "contents" }}>
+                  <div className="lbl">{p.label}</div>
+                  <div className="bar"><i className={p.label === "Integrated ranking" ? "hl" : ""} style={{ width: `${Math.max(0, Math.min(1, p.score)) * 100}%`, animationDelay: `${i * 80}ms` }} /></div>
+                  <div className="val">{p.score.toFixed(3)}</div>
+                </div>
+              ))}
+            </div>
           </div>
         ) : <Empty>No numerical evidence profile is available.</Empty>}
       </Section>

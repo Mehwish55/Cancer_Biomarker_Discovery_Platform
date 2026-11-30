@@ -63,7 +63,15 @@ export default function App() {
     <>
       <header className="masthead">
         <div className="wrap mast-top">
-          <a className="logo" href="#/overview">LUAD Biomarker AI</a>
+          <a className="logo" href="#/overview">
+            <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" className="logo-mark">
+              <rect width="30" height="30" rx="8" fill="url(#lm)" />
+              <defs><linearGradient id="lm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5b4bd8" /><stop offset="1" stopColor="#0fb5a6" /></linearGradient></defs>
+              <circle cx="9" cy="20" r="2" fill="#fff" opacity=".55" /><circle cx="13" cy="14" r="2" fill="#fff" opacity=".75" />
+              <circle cx="17" cy="17" r="2" fill="#fff" opacity=".65" /><circle cx="21" cy="9" r="3" fill="#ffc53d" />
+            </svg>
+            LUAD Biomarker AI
+          </a>
           <span className="mast-meta">TCGA-LUAD · Lung adenocarcinoma · RNA-seq, validation and machine learning</span>
         </div>
         <nav className="wrap sections" aria-label="Sections">
@@ -73,8 +81,8 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="wrap page">
-        {!state ? <p className="muted">Loading data…</p> : (
+      <main className="wrap page" key={route.id}>
+        {!state ? <div className="loading"><span /><span /><span /></div> : (
           <View id={route.id} arg={route.arg} data={state.data} downloads={state.downloads} />
         )}
       </main>

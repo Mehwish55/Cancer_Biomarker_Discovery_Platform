@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { downloadText } from "../lib/csv";
+import { CountUp, useInView, useProgress } from "./motion";
 
 export function useWidth<T extends HTMLElement>(fallback = 800) {
   const ref = useRef<T>(null);
@@ -14,11 +15,22 @@ export function useWidth<T extends HTMLElement>(fallback = 800) {
   return [ref, w] as const;
 }
 
+/** Full-width tinted page header with a quiet animated data motif. */
 export function PageHead({ title, dek }: { title: ReactNode; dek?: ReactNode }) {
   return (
-    <header>
-      <h1 className="title">{title}</h1>
-      {dek && <p className="dek">{dek}</p>}
+    <header className="pagehead">
+      <svg className="ph-art" viewBox="0 0 420 200" aria-hidden="true">
+        {Array.from({ length: 42 }, (_, i) => {
+          const x = 14 + (i % 14) * 29, row = Math.floor(i / 14);
+          const h = 26 + Math.abs(Math.sin(i * 1.7 + row)) * 110;
+          return <rect key={i} x={x} y={190 - h} width={14} height={h} rx={3}
+            style={{ ["--d" as string]: `${(i % 14) * 70 + row * 140}ms`, opacity: 0.1 + row * 0.08 }} />;
+        })}
+      </svg>
+      <div className="ph-text">
+        <h1 className="title">{title}</h1>
+        {dek && <p className="dek">{dek}</p>}
+      </div>
     </header>
   );
 }
@@ -26,8 +38,9 @@ export function PageHead({ title, dek }: { title: ReactNode; dek?: ReactNode }) 
 export function Section({
   title, sub, right, children, id,
 }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; id?: string }) {
+  const [ref, inView] = useInView<HTMLElement>(0.06);
   return (
-    <section className="section" id={id}>
+    <section className={`section reveal${inView ? " in" : ""}`} id={id} ref={ref}>
       <div className="section-head">
         <div>
           <h2 className="h">{title}</h2>
@@ -40,19 +53,44 @@ export function Section({
   );
 }
 
+/** Animated ring gauge for a 0–1 score. */
+export function Ring({ value, label, color = "var(--indigo)", size = 116, digits = 3 }: {
+  value: number | null; label: string; color?: string; size?: number; digits?: number;
+}) {
+  const [ref, inView] = useInView<HTMLDivElement>(0.3);
+  const t = useProgress(inView, 1400);
+  const r = size / 2 - 9, c = 2 * Math.PI * r;
+  const v = value === null || Number.isNaN(value) ? 0 : Math.max(0, Math.min(1, value));
+  return (
+    <div className="ring" ref={ref}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={9} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={9} strokeLinecap="round"
+          strokeDasharray={`${c * v * t} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        <text x="50%" y="50%" dy="0.35em" textAnchor="middle" className="ring-v">
+          {value === null || Number.isNaN(value) ? "N/A" : (v * t).toFixed(digits)}
+        </text>
+      </svg>
+      <div className="ring-l">{label}</div>
+    </div>
+  );
+}
+
 export interface MetricItem {
   label: string;
   value: ReactNode;
   kind?: "gene";
 }
 
-/** Headline numbers: the number, and what it counts. No boxes. */
+/** Headline numbers that count up, each with its own accent colour. */
 export function Metrics({ items, small }: { items: MetricItem[]; small?: boolean }) {
   return (
     <div className={`stats${small ? " small" : ""}`}>
-      {items.map((m) => (
-        <div className="stat" key={m.label}>
-          <div className={`value${m.kind ? " " + m.kind : ""}`}>{m.value}</div>
+      {items.map((m, i) => (
+        <div className={`stat a${i % 4}`} key={m.label} style={{ animationDelay: `${i * 90}ms` }}>
+          <div className={`value${m.kind ? " " + m.kind : ""}`}>
+            {typeof m.value === "string" || typeof m.value === "number" ? <CountUp text={String(m.value)} /> : m.value}
+          </div>
           <div className="label">{m.label}</div>
         </div>
       ))}
