@@ -13,8 +13,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const recipient = process.env.ONCONEXA_REQUEST_EMAIL;
+  // trim: values pasted into the dashboard or CLI can carry stray whitespace / newlines
+  const apiKey = (process.env.RESEND_API_KEY || "").trim();
+  const recipient = (process.env.ONCONEXA_REQUEST_EMAIL || "").trim();
   if (!apiKey || !recipient) {
     return res.status(500).json({ error: "The request email service is not configured." });
   }
@@ -83,7 +84,11 @@ ${email}
         text,
       }),
     });
-    if (!r.ok) return res.status(502).json({ error: `Email service returned ${r.status}.` });
+    if (!r.ok) {
+      const detail = await r.json().catch(() => ({}));
+      console.error("Resend error", r.status, detail);
+      return res.status(502).json({ error: `Email service returned ${r.status}${detail.message ? `: ${detail.message}` : "."}` });
+    }
     const out = await r.json().catch(() => ({}));
     return res.status(200).json({ ok: true, id: out.id ?? null });
   } catch {
