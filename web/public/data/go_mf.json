@@ -1,0 +1,1 @@
+{"columns":["ID","Description","GeneRatio","BgRatio","RichFactor","FoldEnrichment","zScore","pvalue","p.adjust","qvalue","geneID","Count"],"dtypes":{"ID":"str","Description":"str","GeneRatio":"str","BgRatio":"str","RichFactor":"str","FoldEnrichment":"str","zScore":"str","pvalue":"str","p.adjust":"str","qvalue":"str","geneID":"str","Count":"str"},"rows":[]}
